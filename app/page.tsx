@@ -1904,7 +1904,9 @@ function Colores({ colores, onGuardar }: any) {
 
 // Estado del cliente según sus pedidos en la planilla de producción (FECHA PEDIDO):
 // - ACTIVO: hizo algún pedido en los últimos 3 meses.
-// - INACTIVO: no hizo ningún pedido en los últimos 3 meses.
+// - A CONCRETAR: no hizo pedidos en los últimos 3 meses, pero sí muestras
+//   (pestaña MUESTRAS) en los últimos 3 meses.
+// - INACTIVO: ni pedidos ni muestras en los últimos 3 meses.
 // La planilla manda cada 5 minutos la fecha del último pedido de cada
 // cliente a la tabla clientes_ultimo_pedido.
 const MESES_ACTIVIDAD = 3;
@@ -1922,12 +1924,16 @@ function formatearCuit(valor: string): string {
 // Mismo criterio que la planilla para comparar nombres: sin tildes, mayúsculas, solo letras y números
 const normCliente = (x: any) => (x ?? '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-function estadoCliente(nombreCliente: string, ultimos: Record<string, string>): 'ACTIVO' | 'INACTIVO' {
-  const ult = ultimos[normCliente(nombreCliente)];
-  if (!ult) return 'INACTIVO';
+function estadoCliente(nombreCliente: string, ultimos: Record<string, string>): 'ACTIVO' | 'A CONCRETAR' | 'INACTIVO' {
+  const k = normCliente(nombreCliente);
+  const ult = ultimos[k];               // último pedido (DIRECTA)
+  const ultMuestra = ultimos['M:' + k]; // última muestra (MUESTRAS)
   const limite = new Date();
   limite.setMonth(limite.getMonth() - MESES_ACTIVIDAD);
-  return ult >= limite.toISOString().split('T')[0] ? 'ACTIVO' : 'INACTIVO';
+  const lim = limite.toISOString().split('T')[0];
+  if (ult && ult >= lim) return 'ACTIVO';
+  if (ultMuestra && ultMuestra >= lim) return 'A CONCRETAR';
+  return 'INACTIVO';
 }
 
 function Clientes({ clientes, ingresos, egresos, onGuardar }: any) {
@@ -1946,7 +1952,7 @@ function Clientes({ clientes, ingresos, egresos, onGuardar }: any) {
   // Fecha del último pedido de cada cliente en la planilla de producción
   const [ultimos, setUltimos] = useState<Record<string, string>>({});
   useEffect(() => {
-    supabase.from('clientes_ultimo_pedido').select('cliente_norm, ultimo_pedido').then(({ data }) => {
+    supabase.from('clientes_ultimo_pedido').select('cliente_norm, ultimo_pedido').range(0, 9999).then(({ data }) => {
       const m: Record<string, string> = {};
       (data || []).forEach((r: any) => { m[r.cliente_norm] = r.ultimo_pedido; });
       setUltimos(m);
@@ -1962,7 +1968,7 @@ function Clientes({ clientes, ingresos, egresos, onGuardar }: any) {
     // (activos/inactivos) sacando la "s" del final antes de comparar.
     const estadoNorm = estadoCliente(c.nombre, ultimos).toLowerCase();
     const qSinPlural = q.endsWith('s') ? q.slice(0, -1) : q;
-    return estadoNorm.startsWith(q) || estadoNorm.startsWith(qSinPlural);
+    return estadoNorm.startsWith(q) || estadoNorm.startsWith(qSinPlural) || (q.length >= 4 && estadoNorm.includes('concretar') && 'concretar'.startsWith(q));
   });
   const total = Math.ceil(filtered.length / POR_PAG);
   const page = filtered.slice((pag - 1) * POR_PAG, pag * POR_PAG);
@@ -1988,7 +1994,7 @@ function Clientes({ clientes, ingresos, egresos, onGuardar }: any) {
         <button onClick={() => { setEditIdx(null); setCod(''); setNombre(''); setCuit(''); setContacto(''); setTel(''); setMail(''); setModal(true); }} style={{ ...btn, background: '#e85d2f', color: '#fff', border: '1px solid #e85d2f' }}>+ Nuevo cliente</button>
       </div>
       <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #eee', marginBottom: 12 }}>
-        <input placeholder="Buscar por código, nombre o estado (activo, inactivo)..." value={search} onChange={e => { setSearch(e.target.value); setPag(1); }} style={{ ...inp, maxWidth: 420 }} />
+        <input placeholder="Buscar por código, nombre o estado (activo, a concretar, inactivo)..." value={search} onChange={e => { setSearch(e.target.value); setPag(1); }} style={{ ...inp, maxWidth: 420 }} />
       </div>
       <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eee', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -2020,12 +2026,12 @@ function Clientes({ clientes, ingresos, egresos, onGuardar }: any) {
                     borderRadius: 6,
                     whiteSpace: 'nowrap',
                     display: 'inline-block',
-                    background: estado === 'ACTIVO' ? '#e6f4e1' : '#fde8e8',
-                    color: estado === 'ACTIVO' ? '#2e7d32' : '#c00',
+                    background: estado === 'ACTIVO' ? '#e6f4e1' : estado === 'A CONCRETAR' ? '#fff3c4' : '#fde8e8',
+                    color: estado === 'ACTIVO' ? '#2e7d32' : estado === 'A CONCRETAR' ? '#8a6500' : '#c00',
                   }}>
                     {estado}
                   </span>
-                  <div style={{ fontSize: 10, color: '#888', marginTop: 3, whiteSpace: 'nowrap' }}>{ultimos[normCliente(c.nombre)] ? 'Últ. pedido ' + ultimos[normCliente(c.nombre)].split('-').reverse().join('/') : 'Sin pedidos'}</div>
+                  <div style={{ fontSize: 10, color: '#888', marginTop: 3, whiteSpace: 'nowrap' }}>{estado === 'A CONCRETAR' ? 'Últ. muestra ' + ultimos['M:' + normCliente(c.nombre)].split('-').reverse().join('/') : ultimos[normCliente(c.nombre)] ? 'Últ. pedido ' + ultimos[normCliente(c.nombre)].split('-').reverse().join('/') : 'Sin pedidos'}</div>
                 </td>
                 <td style={td}>
                   <button onClick={() => { setEditIdx(clientes.indexOf(c)); setCod(c.cod); setNombre(c.nombre); setCuit(c.cuit || ''); setContacto(c.contacto || ''); setTel(c.tel || ''); setMail(c.mail || ''); setModal(true); }} style={{ ...btn, fontSize: 12, padding: '4px 10px', marginRight: 6 }}>Editar</button>
