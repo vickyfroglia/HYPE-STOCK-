@@ -1537,6 +1537,16 @@ function Ingresos({ clientes, telas, colores, empleados, ingresos, onGuardar }: 
   );
 }
 
+// Búsqueda por varias palabras (ej. "HYPE LINO"): cada palabra tiene que aparecer en alguno de los campos.
+// No distingue mayúsculas ni acentos.
+function normBusq(v: any) { return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function coincideBusqueda(search: string, campos: any[]) {
+  const palabras = normBusq(search).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return true;
+  const texto = campos.map(normBusq).join(' ');
+  return palabras.every(p => texto.includes(p));
+}
+
 function HistorialIngresos({ ingresos, onGuardar, clientes, telas, empleados, formatFecha }: any) {
   const [search, setSearch] = useState('');
   const [pag, setPag] = useState(1);
@@ -1545,11 +1555,7 @@ function HistorialIngresos({ ingresos, onGuardar, clientes, telas, empleados, fo
   const [etiquetasData, setEtiquetasData] = useState<any>(null);
   const POR_PAG = 20;
   const filtered = ingresos.filter((i: any) =>
-    (i.cliente || '').toLowerCase().includes(search.toLowerCase()) ||
-    (i.tela || '').toLowerCase().includes(search.toLowerCase()) ||
-    (i.color || '').toLowerCase().includes(search.toLowerCase()) ||
-    (i.id_hype || '').toLowerCase().includes(search.toLowerCase()) ||
-    (i.remito || '').includes(search)
+    coincideBusqueda(search, [i.cliente, i.tela, i.color, i.id_hype, i.remito, i.observaciones])
   );
   const total = Math.ceil(filtered.length / POR_PAG);
   const page = filtered.slice((pag - 1) * POR_PAG, pag * POR_PAG);
@@ -1637,7 +1643,7 @@ function HistorialIngresos({ ingresos, onGuardar, clientes, telas, empleados, fo
         <div style={{ fontSize: 13, color: '#888' }}>{filtered.length} ingresos registrados</div>
       </div>
       <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #eee', marginBottom: 12 }}>
-        <input placeholder="Buscar por cliente, tela, color, ID o remito..." value={search} onChange={e => { setSearch(e.target.value); setPag(1); }} style={{ ...inp, maxWidth: 400 }} />
+        <input placeholder="Buscar: cliente, tela, color, ID, remito u obs. (ej: HYPE LINO)" value={search} onChange={e => { setSearch(e.target.value); setPag(1); }} style={{ ...inp, maxWidth: 400 }} />
       </div>
       <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eee', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
@@ -1737,11 +1743,7 @@ function HistorialEgresos({ egresos, onGuardar, formatFecha }: any) {
   const [guardando, setGuardando] = useState(false);
   const POR_PAG = 20;
   const filtered = egresos.filter((e: any) =>
-    (e.cliente || '').toLowerCase().includes(search.toLowerCase()) ||
-    (e.tela || '').toLowerCase().includes(search.toLowerCase()) ||
-    (e.color || '').toLowerCase().includes(search.toLowerCase()) ||
-    (e.id_hype || '').toLowerCase().includes(search.toLowerCase()) ||
-    (e.remito_origen || '').includes(search)
+    coincideBusqueda(search, [e.cliente, e.tela, e.color, e.id_hype, e.remito_origen, e.remito_entrega, e.observaciones])
   );
   const total = Math.ceil(filtered.length / POR_PAG);
   const page = filtered.slice((pag - 1) * POR_PAG, pag * POR_PAG);
@@ -1769,7 +1771,7 @@ function HistorialEgresos({ egresos, onGuardar, formatFecha }: any) {
         <div style={{ fontSize: 13, color: '#888' }}>{filtered.length} egresos registrados</div>
       </div>
       <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #eee', marginBottom: 12 }}>
-        <input placeholder="Buscar por cliente, tela, color, ID o remito..." value={search} onChange={e => { setSearch(e.target.value); setPag(1); }} style={{ ...inp, maxWidth: 400 }} />
+        <input placeholder="Buscar: cliente, tela, color, ID, remito u OT (ej: HYPE LINO)" value={search} onChange={e => { setSearch(e.target.value); setPag(1); }} style={{ ...inp, maxWidth: 400 }} />
       </div>
       <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eee', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
